@@ -61,12 +61,20 @@ function shoot() {
     { transform: "translate(0,0) scale(1.4) rotate(0)" },
     { transform: `translate(${dx * .5}px,${dy * .5 + arc}px) scale(1.1) rotate(360deg)`, offset: .5 },
     { transform: `translate(${dx}px,${dy}px) scale(${hit ? .7 : .5}) rotate(720deg)`, opacity: hit ? 1 : 0 }
-  ], { duration: 450, easing: "ease-in" });
+  ], { duration: 300, easing: "ease-in" });
   a.onfinish = () => {
     b.remove(); if (!hit) return;
-    if (navigator.vibrate) navigator.vibrate(60);
+    if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
     const m = document.createElement("div"); m.className = "boom"; m.textContent = "💥"; m.style.left = x1 + "px"; m.style.top = y1 + "px";
     document.body.appendChild(m); setTimeout(() => m.remove(), 650);
+    for (let i = 0; i < 12; i++) {   // Funken fliegen in alle Richtungen
+      const p = document.createElement("div"); p.className = "shot"; p.textContent = ["🔥", "✨", "💥"][i % 3];
+      p.style.left = x1 + "px"; p.style.top = y1 + "px"; p.style.fontSize = "26px"; document.body.appendChild(p);
+      const ang = i / 12 * 2 * Math.PI + Math.random() * .4, dist = 90 + Math.random() * 90;
+      p.animate([{ transform: "translate(0,0) scale(.4)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * dist}px,${Math.sin(ang) * dist}px) scale(1.2)`, opacity: 0 }],
+        { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => p.remove();
+    }
+    $("#app").animate([{ transform: "translate(0,0)" }, { transform: "translate(-8px,5px)" }, { transform: "translate(7px,-6px)" }, { transform: "translate(-4px,3px)" }, { transform: "translate(0,0)" }], { duration: 300 });
     tgt.classList.remove("hit"); void tgt.offsetWidth; tgt.classList.add("hit");
   };
 }
@@ -302,9 +310,10 @@ async function saveShot({ blob, src, W, H, tilt, source }) {
             source, quality: q, tilt, app_version: APP_VERSION, retake: !!(old && !old.skipped) }
   });
   E.slots[st.k] = { photoId, url: URL.createObjectURL(thumb) };
-  setTimeout(newFace, 1200);   // getroffenes Gesicht bleibt stehen, bis Ball und 💥 durch sind
   const h = hints(q);
-  nextStep(h.length ? "⚠︎ " + h.join(", ") + " – Bild antippen zum Wiederholen" : null);
+  // Ansicht (Gesicht, schräge 3D-Ansicht) bleibt 1 s stehen, bis Ball und Explosion durch sind
+  S.hold = true;
+  setTimeout(() => { S.hold = false; newFace(); nextStep(h.length ? "⚠︎ " + h.join(", ") + " – Bild antippen zum Wiederholen" : null); }, faceOk ? 1000 : 0);
   await loadQueue(); pump();
 }
 function nextStep(msg) {
@@ -319,7 +328,7 @@ function nextStep(msg) {
 }
 
 $("#shutter").addEventListener("click", async () => {
-  if (S.busy) return;
+  if (S.busy || S.hold) return;
   if (!S.oriAsked) { await enableOrientation(); if (needsOriPermission()) { toast("Winkelanzeige an – jetzt auslösen"); return; } }
   if (S.sysMode) { const f = $("#fileCam"); f.value = ""; f.click(); return; }
   shoot();
