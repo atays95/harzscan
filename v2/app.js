@@ -37,7 +37,7 @@ function initFaces() {
   FACES = store.get("faces", []);
   faceOk = FACES.length > 0;
   if (!faceOk) { $("#ring").classList.remove("faces"); $("#angle").classList.remove("faces"); return; }
-  setTimeout(newFace, 1200);   // getroffenes Gesicht bleibt stehen, bis Ball und 💥 durch sind
+  newFace();
 }
 function newFace() {
   if (!faceOk) return;
