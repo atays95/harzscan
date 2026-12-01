@@ -37,7 +37,7 @@ function initFaces() {
   FACES = store.get("faces", []);
   faceOk = FACES.length > 0;
   if (!faceOk) { $("#ring").classList.remove("faces"); $("#angle").classList.remove("faces"); return; }
-  newFace();
+  setTimeout(newFace, 1200);   // getroffenes Gesicht bleibt stehen, bis Ball und 💥 durch sind
 }
 function newFace() {
   if (!faceOk) return;
@@ -302,7 +302,7 @@ async function saveShot({ blob, src, W, H, tilt, source }) {
             source, quality: q, tilt, app_version: APP_VERSION, retake: !!(old && !old.skipped) }
   });
   E.slots[st.k] = { photoId, url: URL.createObjectURL(thumb) };
-  newFace();
+  setTimeout(newFace, 1200);   // getroffenes Gesicht bleibt stehen, bis Ball und 💥 durch sind
   const h = hints(q);
   nextStep(h.length ? "⚠︎ " + h.join(", ") + " – Bild antippen zum Wiederholen" : null);
   await loadQueue(); pump();
