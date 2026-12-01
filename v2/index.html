@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>HarzScan</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2.1">
 <style>
 /* ---------- HarzScan v2: nur Kamera ---------- */
 html,body{height:100%;background:#000;overflow:hidden;padding:0}
@@ -135,7 +135,7 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
 </div>
 
 <input type="file" id="fileCam" accept="image/*" capture="environment" class="hidden">
-<input type="file" id="faceFile" accept="image/*" multiple class="hidden">
+<input type="file" id="faceFile" accept="image/*" multiple style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0">
 <div id="picker">
   <div class="pkTop"><b>Tippe auf jedes Gesicht</b> · <span id="pkCount">0 Gesicht(er)</span><br>
     Ausschnitt <input id="pkSize" type="range" min="3" max="30" value="9"></div>
@@ -146,6 +146,6 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js"></script>
+<script src="app.js?v=2.1"></script>
 </body>
 </html>
