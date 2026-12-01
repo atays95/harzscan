@@ -400,7 +400,7 @@ $("#faceFile").addEventListener("change", async e => {
     }
     P.img = await load(files[0]); P.list = [];
     $("#pkImg").src = P.img.src; $("#pkMarks").innerHTML = ""; renderPicker();
-    $("#picker").classList.add("on");
+    $("#picker").classList.add("on"); toast(`Foto geladen (${P.img.naturalWidth}×${P.img.naturalHeight}) – jetzt auf die Gesichter tippen, dann Fertig`, 4000);
   } catch (err) { toast("Fehler: " + err.message); }
 });
 $("#pkImg").addEventListener("click", ev => {
@@ -412,6 +412,7 @@ $("#pkImg").addEventListener("click", ev => {
   $("#pkMarks").appendChild(m); renderPicker();
 });
 $("#pkUndo").addEventListener("click", () => { P.list.pop(); const ms = $("#pkMarks"); if (ms.lastChild) ms.lastChild.remove(); renderPicker(); });
+$("#pkDone2").addEventListener("click", () => $("#pkDone").click());
 $("#pkDone").addEventListener("click", () => { $("#picker").classList.remove("on"); if (P.list.length) { saveFaces(P.list); toast(`${P.list.length} Gesichter übernommen 🏐`); } });
 $("#pkClear").addEventListener("click", () => { $("#picker").classList.remove("on"); localStorage.removeItem("hs_faces"); initFaces(); toast("Gesichter gelöscht – normale Wasserwaage"); });
 

@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>HarzScan</title>
-<link rel="stylesheet" href="style.css?v=2.1">
+<link rel="stylesheet" href="style.css?v=2.2">
 <style>
 /* ---------- HarzScan v2: nur Kamera ---------- */
 html,body{height:100%;background:#000;overflow:hidden;padding:0}
@@ -90,7 +90,7 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
 #blocked p{font-size:16px;max-width:30ch;margin:0;opacity:.9}
 #blocked button{background:#2d6cb3;color:#fff;border:0;border-radius:14px;font:inherit;font-size:18px;font-weight:800;padding:14px 22px}
 #cloudrow{justify-content:space-between}
-#picker{display:none;position:fixed;inset:0;z-index:20;background:#111;color:#fff;flex-direction:column}
+#picker{display:none;position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;max-width:100%;z-index:20;background:#111;color:#fff;flex-direction:column}
 #picker.on{display:flex}
 .pkTop{padding:calc(env(safe-area-inset-top) + 10px) 14px 8px;font-size:15px}
 .pkTop input{width:60%;vertical-align:middle}
@@ -99,7 +99,7 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
 #pkMarks{position:absolute;left:0;top:0;pointer-events:none}
 .pkm{position:absolute;border:3px solid #22c55e;border-radius:50%}
 .pkBtns{display:flex;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 12px)}
-.pkBtns button{flex:1;border:0;border-radius:12px;padding:14px 6px;font:inherit;font-weight:800;font-size:15px;background:#333;color:#fff}
+.pkBtns button{flex:1;min-width:0;border:0;border-radius:12px;padding:14px 6px;font:inherit;font-weight:800;font-size:15px;background:#333;color:#fff}
 #pkDone{background:#16a34a}
 #toast{bottom:auto;top:calc(env(safe-area-inset-top) + 150px)}
 </style>
@@ -137,7 +137,7 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
 <input type="file" id="fileCam" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="faceFile" accept="image/*" multiple style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0">
 <div id="picker">
-  <div class="pkTop"><b>Tippe auf jedes Gesicht</b> · <span id="pkCount">0 Gesicht(er)</span><br>
+  <div class="pkTop"><button id="pkDone2" style="float:right;background:#16a34a;color:#fff;border:0;border-radius:10px;font:inherit;font-weight:800;padding:8px 14px">Fertig ✓</button><b>Tippe auf jedes Gesicht</b> · <span id="pkCount">0 Gesicht(er)</span><br>
     Ausschnitt <input id="pkSize" type="range" min="3" max="30" value="9"></div>
   <div class="pkWrap"><img id="pkImg" alt=""><div id="pkMarks"></div></div>
   <div class="pkBtns"><button id="pkClear">Alle löschen</button><button id="pkUndo">↶ Zurück</button><button id="pkDone">Fertig</button></div>
@@ -146,6 +146,6 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=2.1"></script>
+<script src="app.js?v=2.2"></script>
 </body>
 </html>
