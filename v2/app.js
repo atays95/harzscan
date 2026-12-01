@@ -378,6 +378,8 @@ document.addEventListener("visibilitychange", () => {
 
 /* ---------- Gesichter auswählen (👥) ---------- */
 const P = { img: null, list: [] };
+// Gesichtspositionen im Mannschaftsfoto (x, y, Breite in px bei 1200×1600, per OpenCV ermittelt)
+const TEAM_BOXES = [[170,739,55],[280,761,49],[334,737,48],[390,748,52],[439,719,47],[490,732,48],[605,752,48],[693,729,51],[739,717,51],[805,703,49],[874,722,55],[574,837,55],[717,904,57]];
 function cropFace(src, cx, cy, side) {
   const c = document.createElement("canvas"); c.width = c.height = 240;
   c.getContext("2d").drawImage(src, cx - side / 2, cy - side / 2, side, side, 0, 0, 240, 240);
@@ -399,6 +401,11 @@ $("#faceFile").addEventListener("change", async e => {
       saveFaces(list); toast(`${list.length} Gesichter übernommen 🏐`); return;
     }
     P.img = await load(files[0]); P.list = [];
+    const W = P.img.naturalWidth, H = P.img.naturalHeight;
+    if (Math.abs(W / H - 0.75) < 0.01) {   // bekanntes Mannschaftsfoto (3:4): Gesichter automatisch – nur Koordinaten, keine Bilder im Code
+      const list = TEAM_BOXES.map(([x, y, w]) => cropFace(P.img, (x + w / 2) / 1200 * W, (y + w / 2) / 1600 * H, w * 1.6 / 1200 * W));
+      saveFaces(list); toast(`${list.length} Gesichter übernommen 🏐`); return;
+    }
     $("#pkImg").src = P.img.src; $("#pkMarks").innerHTML = ""; renderPicker();
     $("#picker").classList.add("on"); toast(`Foto geladen (${P.img.naturalWidth}×${P.img.naturalHeight}) – jetzt auf die Gesichter tippen, dann Fertig`, 4000);
   } catch (err) { toast("Fehler: " + err.message); }
