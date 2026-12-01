@@ -380,6 +380,53 @@ document.addEventListener("visibilitychange", () => {
 const P = { img: null, list: [] };
 // Gesichtspositionen im Mannschaftsfoto (x, y, Breite in px bei 1200×1600, per OpenCV ermittelt)
 const TEAM_BOXES = [[170,739,55],[280,761,49],[334,737,48],[390,748,52],[439,719,47],[490,732,48],[605,752,48],[693,729,51],[739,717,51],[805,703,49],[874,722,55],[574,837,55],[717,904,57]];
+// 48×64-Graustufen-Vorschau des Mannschaftsfotos (niemand erkennbar), um das Foto in einem Screenshot zu finden
+const TEAM_SIG = "fefefefefefefefefefffeb28a807c7b7a7a7a7c7d7e7f7f7f808080807f80807e807e7e7e7d7d7d7d7c7c7d7d7d7c7afefefefefefefefefefffddc9286807f7e7e7e8081828383848485848484858482838282818282818080808181838383fefefefefefefefefefefefaa08b83817f80818284858586868687878686868585848585858584848383828384858888fefefefefefefefefefefefec69186838182838486868788888889888888888588868787878787868586858686878a8cfefefefefefefefefefefefdea988a858383858687888989898a8a8a89898987888888888888888888888889898a8c8ffefefefefefefefefefefefefdad8e8684858688898a8a8a8b8a8b8b8b8a89898989898a8989898989898a8b8b8c8e90fdfefefefefefefefefefefefdd39287868788888a8a8a8b8c8c8d8c8c8c898b8a8b8b8a8a8a8b8c8c8c8c8d8d8f9095f4f8fbfcfcfcfcfdfdfdfdfdfbf69788888888898b8c8d8d8e8d8d8e8d8d8a8b8c8c8b8b8c8c8d8e8d8d8d8d8e8f90c48c9295989b9ea2a5a9acb0b5b7b595888788898a8c8c8c8d8e8d8d8c8b898b898a8c8d8d8d8d8d8d8d8e8e8e8d8a94a28285888a8b8c8d8f90919291918f8b88898b8c8d8e8e8f8f8f8f9090908b8f8f8f8f8f8f8f8f8f8f8e8f8f8e8b8f92958081848687898a8a8b8c8d8d8d8c8b898b8c8d8e8f90909090909091918f909090908f8f8f8f8f8f90908f8c8e8f90917e808184858687888888898a8a8b8c8a8c8d8e8f90909191919191919190919190908f8f8f8f909190908c8e8d8e8e8f7e818384858687888889898a8b8c8c8b8c8e90919192929292929292919291919190909090909191908c8d8d8c8c8b8b80828586868688898a8a8a8b8c8c8d8c8b8e909192929393939393939192929190908f8f909090908d8d8d8c8a8989888082848687868587898a8a8a8b8b8b8b898d8f9091919292929393928f908f90908e8e8e8e8e8d8986888888868686858386888a8b8c8b8c8d8e8f8f908f8f8f908e91919393939394959593919191908f8f8e8e8e8e89898a8988878685848183878a8c8d8e8e8e8f909091919090909190919393939494959595939292918f8f8e8e8e8e8a8b8a898887858482807a8184888b8d8e8e8f8f919292929291919292919293939494959595939392908f8e8d8d8d898a8b8a88878583807c7c7c8385898b8d8f9091919090929393929393929091929293939493928e908f8d8c8b8b8c8a8c8c8b89878582807d7d7c7c8085878a8e9091929394929396999b9c9d9d9994929292939494939291908e8d8d8e9297989794908b8784828080818454788386898c8f9193949391adcdd0d0cfcec99d9291918f91908f8e8e8d8c8d8f9bd0d6d4d2d1ceb2888584858a928a3a3751738083878b8e9192949fe1fdfdfdfdfdbf9592918f8f8e8d8c8b8b8c8f97e3fcfbfbfcf8c59086878d94929bb142413e3e4f6874787b8082858a96a1a8abacab9c8c8a8988868584848384848388959b9d9c9890837e8286879abacacd464746494638415b6a6e6f70717577797d7d7c79777776767573757576777676787b7d7d7b7a777672718bb1c6bf956b484a4b5050423730476e7381858a93979395948f8588837e827f8a8f918c90908e8b8e8c909d997b7894a88c633f3c3c4e505055534740425c857d5e76787b878e848b8b8882888480838788828a8c87838880a7cac4bfa87252383c424b55565a595a5a534a475a728f835a555667696e726f7376737573707473727474766d6b645fa7c99f6544474d575a595b5c5f63636261575155667e94845c563f5c6770757c7c817e7d7c797c7b7d7a79806d6d7264aaa9988f6b64626668696c73816c6b66665b5c64738592855c5a447f6c4c657671777c797c797d7b7c7883917e69816894b6a69c807072737572757e9c6f736e6b65656d6c9693845e6263c36f6f8dc06e9881594d62817c7c979ea17358877b99af9d9ca486774747687d93d0727975716f706a7bb4918163806f9c7bb2957570a5a097a0a1af87a79489749b5d4f69625d9cb6b2958fa2a9988b9fc07a7d7a73746d5c6797959a5c933951738174675f6460679783a25c7784719c3c25413234586d67aa76589eb164567fc07e807e7155201d4c646fab5c6f5c8673575394774f785e60716c40464b53675f3c303e3e4037333e99749cae6f8a9fc1808281611c152d3a4525298c728930473d51314351684165683e463c38424332261d2a33313b341b6b66a0aa4d467dc1858a774c4c1b577a5712181d3b1e131d2f22122246451692a379442e1d22123013152a2e3227624e6f53757b5a6c93c08891684249141c29432d14272e171516281e121d323e417c7748343424421723182e7e2738237527246b818687828fbe8b92663f37131f2b4c5915282c15151b2425241b1d5233605135254a63806911151b391a281c140e508f8d8f7d7583908e8f663a2f1a1d294e52151b221b1d20201f251c46636f22291f4690947e730c0d0d1e151c181b173d6c85928e8c7f8a8d8c603725231a1e485f181625284a211b202a404771371d5128358f52496837210a121e2421181653685e545b73807c8b8c5c332b3f1a23675d482c404f5b21171f3b43132517194f56302c17293d25221108231115182069705a55614e424d888a4f321e48291d63514f2c345f361c1233293120340f0a0c152c1012177140111508470f151b26554c5a705b4851558988443324572a2d664b54342b69401b174d34233d3f260d12211830241047782418086a111017294c4d484056705e4c8e853c353040273060424c412e64332c11592e162626181e1318121c9e0b210b0c20086c1e0f1e3a67635f5b554b62918f803e341e321e395f41463a285a3326152c230f2a161d473c48112665210f0b09620b5d430c17498a8077706e5c4f588f743f2f2b38203e51335335394c2828374621324a164a5f674d194a332c28261b5d155c650b143f9b988f867d7767538b6a3b2d32462e42583f453a5a39272f4d5d234757147042425f141b15252a3e2651556e84101646a2a09d968f88817b815f3e2f394783a3556766617647575c70694b798e1f655952621719134f2f31353a6881771f1448a49e9d9c9b958f867c524a75a2838da57e97b49869656a95b6b180aca854779792873023192a2227412f465e561b1549809e9c9d9c9a958f7a6f6ec0b5a7aeb4bbbdb06b6d7076b7b6b3afafa670809b919a51472b392927452e343227152147606b9691949597978d96879caca9b3bcbebc7b6e71719abebdb9b7b6a15a7ba296af4f6e776f5d331f3646625f41323f545a638b8b8b909093959fa0a5abbbbfc09370737479bac1c3c1beb8a5977491ac9e74968d92969f94976b7273532e546f69646380888b9092a1a3a0a7b8bfbfac6f74777698bec1c0bebcb5a9928f74706f74a99ba0a9b0b4b0917c7d6c6382878079726d8a9c95a4a6a0a4b3bcbdb77572747a78b6bec0bebbb8b99b8c756e6c6c6d9aada1a7aeb3b5af897e72706f909089817b7993a9a6a6a4b1bcbcb97f7276787694babdbebcb9b6b6958b6a6a6a6a6a88b1a1a4abb1b4b29d7c7674727998938e88848396a6a4b1bbbaba956c73777676b3babbbbb9b8b4b9908769676867687fbaa1a4a8afb2b1ae8077777872819796928d8c8ba5afb8bab9a86b6d76777292b6b9babab8b8b3bf8e88756c6967697bbfa1a3a3aaafb0af9c74757977718a979694918faeb7b9b8b3756c6f757772b1b6b8babab8b9b2be8d96a1714c586b81b2aaa1a2a4aaacaeac8575757a74719096989590b3b7b8b6876c6f7475738fb2b6b7bbbab5b6b1b38d9aa7823f606d879fb09c9fa0a3a8acaea476777879737491999793b7b7b6996a6d73717574b0b5babbbcb6afb1afa18f89776a324a657696ab949a9da0a5a9aaaa8c74787b766f7a969995b4b5a86d6b6d7170728fb5babebbbab2b0b0bb9e917f5d5d565c5f628fbd8e989d9ea3a7a8a8a477737779736f819a95b4b378696b716e7173b2b7bbbebeb9b3b1b0c39a91725555565656588eb795969b9da1a5a3a5a69072727578716f8a98bb8e68696d6e6f7392b9babebebfb9b5b5b2c694906c5054575252548ba2a992999da1a6a9a5a6a77a72727473717190a76b696a6d6a6e73b5bbbebebfbeb9b4b3afca8b8f644e5e7d544f518597b790969da1a6aaaca9ab9b747172747372747468686b6b6b6c8ebcbcbfbebebab5b5b3b3c3898d5d46494f4c4a4c7f8ec08d959ca1a8aaadacacad8773737473716d";
+function locateTeam(img) {
+  const W = img.naturalWidth, H = img.naturalHeight, SW = 48, SH = 64, n = SW * SH;
+  const sig = new Float32Array(n); let m = 0;
+  for (let i = 0; i < n; i++) { sig[i] = parseInt(TEAM_SIG.substr(i * 2, 2), 16); m += sig[i]; }
+  m /= n; let ss = 0; for (let i = 0; i < n; i++) { sig[i] -= m; ss += sig[i] * sig[i]; } ss = Math.sqrt(ss);
+  let best = { r: -1 };
+  for (const f of [1, .97, .94, .91, .88, .85, .82, .79, .76, .73, .7]) {
+    const pw = W * f; if (pw * 4 / 3 > H * 1.005) continue;
+    const k = SW / pw, cw = Math.round(W * k), ch = Math.round(H * k);
+    const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, cw, ch);
+    const d = g.getImageData(0, 0, cw, ch).data, Y = new Float32Array(cw * ch);
+    for (let i = 0; i < cw * ch; i++) Y[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    const xc = Math.round((cw - SW) / 2);
+    for (let x0 = Math.max(0, xc - 2); x0 <= Math.min(cw - SW, xc + 2); x0++)
+      for (let y0 = 0; y0 <= ch - SH; y0++) {
+        let mm = 0; for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) mm += Y[(y0 + y) * cw + x0 + x];
+        mm /= n; let num = 0, s2 = 0;
+        for (let y = 0, i = 0; y < SH; y++) for (let x = 0; x < SW; x++, i++) { const v = Y[(y0 + y) * cw + x0 + x] - mm; num += v * sig[i]; s2 += v * v; }
+        const r = num / (Math.sqrt(s2) * ss + 1e-6);
+        if (r > best.r) best = { r, x: x0 / k, y: y0 / k, w: pw };
+      }
+  }
+  // Feinsuche: Ausschnitt direkt aus dem Original auf 48×64 verkleinern und Position/Größe nachjustieren
+  if (best.r > 0.5) {
+    const c = document.createElement("canvas"); c.width = SW; c.height = SH;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    const score = (x, y, w) => {
+      g.drawImage(img, x, y, w, w * 4 / 3, 0, 0, SW, SH);
+      const d = g.getImageData(0, 0, SW, SH).data, Y = new Float32Array(n); let mm = 0;
+      for (let i = 0; i < n; i++) { Y[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; mm += Y[i]; }
+      mm /= n; let num = 0, s2 = 0; for (let i = 0; i < n; i++) { const v = Y[i] - mm; num += v * sig[i]; s2 += v * v; }
+      return num / (Math.sqrt(s2) * ss + 1e-6);
+    };
+    for (const step of [best.w / 96, best.w / 384]) {
+      const b0 = { ...best };
+      for (const ws of [0.98, 1, 1.02]) for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
+        const w = b0.w * ws, x = b0.x + i * step - (w - b0.w) / 2, y = b0.y + j * step - (w - b0.w) * 2 / 3, r = score(x, y, w);
+        if (r > best.r) best = { r, x, y, w };
+      }
+    }
+  }
+  console.log("Mannschaftsfoto-Abgleich", best);
+  return best.r > 0.6 ? best : null;
+}
 function cropFace(src, cx, cy, side) {
   const c = document.createElement("canvas"); c.width = c.height = 240;
   c.getContext("2d").drawImage(src, cx - side / 2, cy - side / 2, side, side, 0, 0, 240, 240);
@@ -401,9 +448,10 @@ $("#faceFile").addEventListener("change", async e => {
       saveFaces(list); toast(`${list.length} Gesichter übernommen 🏐`); return;
     }
     P.img = await load(files[0]); P.list = [];
-    const W = P.img.naturalWidth, H = P.img.naturalHeight;
-    if (Math.abs(W / H - 0.75) < 0.01) {   // bekanntes Mannschaftsfoto (3:4): Gesichter automatisch – nur Koordinaten, keine Bilder im Code
-      const list = TEAM_BOXES.map(([x, y, w]) => cropFace(P.img, (x + w / 2) / 1200 * W, (y + w / 2) / 1600 * H, w * 1.6 / 1200 * W));
+    const loc = locateTeam(P.img);   // Mannschaftsfoto (auch als Screenshot) wiedererkennen → Gesichter automatisch
+    if (loc) {
+      const k = loc.w / 1200;
+      const list = TEAM_BOXES.map(([x, y, w]) => cropFace(P.img, loc.x + (x + w / 2) * k, loc.y + (y + w / 2) * k, w * 1.6 * k));
       saveFaces(list); toast(`${list.length} Gesichter übernommen 🏐`); return;
     }
     $("#pkImg").src = P.img.src; $("#pkMarks").innerHTML = ""; renderPicker();
