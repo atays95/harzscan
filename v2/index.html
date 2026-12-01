@@ -35,6 +35,31 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
 #ring::after{content:"";position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid rgba(255,255,255,.8)}
 #bubble{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:#ef4444;transition:transform .08s linear;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
 #ring.good{border-color:#22c55e}#ring.good::after{border-color:#22c55e}#ring.good #bubble{background:#22c55e}
+/* Zielscheibe: Gesicht in der Mitte, Handball statt Libelle */
+#ring.faces::after{display:none}
+#ring.faces{width:220px;height:220px}
+#face{display:none;position:absolute;left:50%;top:50%;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;overflow:hidden;
+  border:3px solid rgba(255,255,255,.85);background:#333 center/cover no-repeat}
+#ring.faces #face{display:block}
+#face::after{content:"";position:absolute;inset:0;background:#ff1a1a;mix-blend-mode:multiply;opacity:var(--red,0);transition:opacity .1s}
+#ring.faces.good #face{border-color:#ef4444;animation:wackel .35s ease-in-out infinite}
+@keyframes wackel{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg) scale(1.06)}75%{transform:rotate(8deg) scale(1.06)}}
+#ring.faces #bubble{width:34px;height:34px;margin:-17px 0 0 -17px;background:none;box-shadow:none;font-size:30px;line-height:34px;text-align:center;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+#ring.faces #bubble::before{content:"🏐"}
+/* Schrägfoto: Gesicht liegt in 3D auf dem Boden und kippt mit dem Handywinkel */
+#stage3d{display:none;width:200px;height:150px;perspective:420px;margin:0 auto}
+#angle.oblique.faces #stage3d{display:block}
+#stage3d{width:240px;height:200px}
+#face3d{position:relative;width:180px;height:180px;margin:10px auto 0;border-radius:50%;border:4px solid rgba(255,255,255,.85);
+  background:#333 center/cover no-repeat;transform-origin:50% 60%;transition:transform .1s linear;box-shadow:0 14px 24px rgba(0,0,0,.55)}
+#face3d::after{content:"";position:absolute;inset:0;border-radius:50%;background:#ff1a1a;mix-blend-mode:multiply;opacity:var(--red,0)}
+#angle.oblique.good3d #face3d{border-color:#22c55e}
+/* Wurf */
+.shot{position:fixed;z-index:8;font-size:40px;line-height:1;pointer-events:none;margin:-20px 0 0 -20px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))}
+.boom{position:fixed;z-index:8;font-size:64px;line-height:1;margin:-32px 0 0 -32px;pointer-events:none;animation:boom .6s ease-out forwards}
+@keyframes boom{0%{transform:scale(.3);opacity:1}60%{transform:scale(1.3);opacity:1}100%{transform:scale(1.5);opacity:0}}
+.hit{animation:hit .5s ease-out}
+@keyframes hit{0%{filter:none}20%{filter:brightness(.6) sepia(1) saturate(8) hue-rotate(-30deg);transform:var(--base,none) scale(.85)}100%{filter:none}}
 #angtxt{margin-top:10px;display:inline-block;font-size:22px;font-weight:900;background:rgba(0,0,0,.55);border-radius:12px;padding:4px 14px}
 #angtxt.good{background:#16a34a}
 #angle.oblique #ring{display:none}
@@ -64,6 +89,18 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
 #blocked.on{display:flex}
 #blocked p{font-size:16px;max-width:30ch;margin:0;opacity:.9}
 #blocked button{background:#2d6cb3;color:#fff;border:0;border-radius:14px;font:inherit;font-size:18px;font-weight:800;padding:14px 22px}
+#cloudrow{justify-content:space-between}
+#picker{display:none;position:fixed;inset:0;z-index:20;background:#111;color:#fff;flex-direction:column}
+#picker.on{display:flex}
+.pkTop{padding:calc(env(safe-area-inset-top) + 10px) 14px 8px;font-size:15px}
+.pkTop input{width:60%;vertical-align:middle}
+.pkWrap{flex:1;overflow:auto;position:relative}
+.pkWrap{display:block}#pkImg{display:block;width:100%;height:auto}
+#pkMarks{position:absolute;left:0;top:0;pointer-events:none}
+.pkm{position:absolute;border:3px solid #22c55e;border-radius:50%}
+.pkBtns{display:flex;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 12px)}
+.pkBtns button{flex:1;border:0;border-radius:12px;padding:14px 6px;font:inherit;font-weight:800;font-size:15px;background:#333;color:#fff}
+#pkDone{background:#16a34a}
 #toast{bottom:auto;top:calc(env(safe-area-inset-top) + 150px)}
 </style>
 </head>
@@ -79,13 +116,14 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
   </div>
 
   <div id="angle">
-    <div id="ring"><div id="bubble"></div></div>
+    <div id="ring"><div id="face"></div><div id="bubble"></div></div>
+    <div id="stage3d"><div id="face3d"></div></div>
     <div id="angtxt">–</div><br>
     <button id="oriBtn" class="hidden">Winkelanzeige einschalten</button>
   </div>
 
   <div id="bottom">
-    <div id="cloudrow"><button id="cloud">☁ …</button></div>
+    <div id="cloudrow"><button id="faceBtn" class="small" title="Gesichter für die Zielscheibe wählen">👥</button><button id="cloud">☁ …</button></div>
     <div id="strip"></div>
     <div id="ctrl">
       <button class="small" id="left">Systemkamera</button>
@@ -97,6 +135,13 @@ html,body{height:100%;background:#000;overflow:hidden;padding:0}
 </div>
 
 <input type="file" id="fileCam" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="faceFile" accept="image/*" multiple class="hidden">
+<div id="picker">
+  <div class="pkTop"><b>Tippe auf jedes Gesicht</b> · <span id="pkCount">0 Gesicht(er)</span><br>
+    Ausschnitt <input id="pkSize" type="range" min="3" max="30" value="9"></div>
+  <div class="pkWrap"><img id="pkImg" alt=""><div id="pkMarks"></div></div>
+  <div class="pkBtns"><button id="pkClear">Alle löschen</button><button id="pkUndo">↶ Zurück</button><button id="pkDone">Fertig</button></div>
+</div>
 <div id="toast"></div>
 
 <script src="config.js"></script>

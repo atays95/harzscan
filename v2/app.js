@@ -25,9 +25,51 @@ const STEPS = [
     title: "Schräg",
     line:  "1 m zurücktreten, flach gegen das Hallenlicht fotografieren. Fleck im Glanz." }
 ];
-const FLAT_OK = 4;                 // Grad Abweichung von waagerecht, ab der es grün wird
+const FLAT_OK = 10;                // Grad Abweichung von waagerecht, ab der es grün wird
 const OBL_MIN = 20, OBL_MAX = 40;  // Grad zum Boden für das Schrägfoto
 const HALL = "ohne Angabe";        // Halle wird später über Datum/Boden zugeordnet
+
+/* Zielscheibe: zufälliges Gesicht, Handball draufzielen.
+   Gesichter wählt jeder über 👥 auf dem eigenen Handy aus (bleiben nur dort, localStorage).
+   Ohne Gesichter bleibt die normale Wasserwaage. */
+let FACES = [], faceOk = false, faceIdx = -1;
+function initFaces() {
+  FACES = store.get("faces", []);
+  faceOk = FACES.length > 0;
+  if (!faceOk) { $("#ring").classList.remove("faces"); $("#angle").classList.remove("faces"); return; }
+  newFace();
+}
+function newFace() {
+  if (!faceOk) return;
+  let i; do { i = Math.floor(Math.random() * FACES.length); } while (FACES.length > 1 && i === faceIdx);
+  faceIdx = i;
+  $("#face").style.backgroundImage = $("#face3d").style.backgroundImage = `url("${FACES[i]}")`;
+  $("#ring").classList.add("faces"); $("#angle").classList.add("faces");
+}
+/* Handball abschießen: grün = Treffer ins Gesicht, sonst daneben. Nur Show, das Foto wird sofort gemacht. */
+function shoot() {
+  if (!faceOk || !S.ori) return;
+  const obl = STEPS[S.cur.step].target === "oblique";
+  const tgt = obl ? $("#face3d") : $("#face"), hit = $(obl ? "#angle" : "#ring").classList.contains(obl ? "good3d" : "good");
+  const r = tgt.getBoundingClientRect(), sh = $("#shutter").getBoundingClientRect();
+  const x0 = sh.left + sh.width / 2, y0 = sh.top, x1 = r.left + r.width / 2, y1 = r.top + r.height / 2;
+  const tx = hit ? x1 : x1 + (Math.random() < .5 ? -1 : 1) * (120 + Math.random() * 80), ty = hit ? y1 : y1 - 60 - Math.random() * 120;
+  const b = document.createElement("div"); b.className = "shot"; b.textContent = "🏐"; b.style.left = x0 + "px"; b.style.top = y0 + "px";
+  document.body.appendChild(b);
+  const dx = tx - x0, dy = ty - y0, arc = obl ? -140 : -40;   // schräg: Bogenwurf
+  const a = b.animate([
+    { transform: "translate(0,0) scale(1.4) rotate(0)" },
+    { transform: `translate(${dx * .5}px,${dy * .5 + arc}px) scale(1.1) rotate(360deg)`, offset: .5 },
+    { transform: `translate(${dx}px,${dy}px) scale(${hit ? .7 : .5}) rotate(720deg)`, opacity: hit ? 1 : 0 }
+  ], { duration: 450, easing: "ease-in" });
+  a.onfinish = () => {
+    b.remove(); if (!hit) return;
+    if (navigator.vibrate) navigator.vibrate(60);
+    const m = document.createElement("div"); m.className = "boom"; m.textContent = "💥"; m.style.left = x1 + "px"; m.style.top = y1 + "px";
+    document.body.appendChild(m); setTimeout(() => m.remove(), 650);
+    tgt.classList.remove("hit"); void tgt.offsetWidth; tgt.classList.add("hit");
+  };
+}
 
 const CFG = window.HARZSCAN_CONFIG || {};
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseAnonKey;
@@ -131,12 +173,19 @@ function drawLevel() {
   if (!t) { tx.textContent = S.oriNeedsTap ? "Winkel aus" : "–"; tx.className = ""; ring.classList.remove("good"); b.style.transform = ""; return; }
   let good;
   if (st.target === "flat") {
-    const cl = v => Math.max(-1, Math.min(1, v / 15)) * 56;
+    const cl = v => Math.max(-1, Math.min(1, v / 25)) * 85;   // 25° = Ball am Rand, ≤10° = im Gesicht
     b.style.transform = `translate(${cl(S.ori.gamma)}px, ${cl(S.ori.beta)}px)`;
     good = t.offFlat <= FLAT_OK;
+    $("#face").style.setProperty("--red", good ? 0.75 : Math.max(0, 1 - t.offFlat / 25) * 0.45);   // läuft rot an, je näher der Ball
     tx.textContent = good ? "waagerecht ✓" : `${t.offFlat}° schief`;
   } else {
     good = t.camDown >= OBL_MIN && t.camDown <= OBL_MAX;
+    // Gesicht liegt auf dem Boden: bei 90° (senkrecht drauf) flach von vorn, je flacher das Handy, desto mehr kippt es weg
+    const tiltX = Math.max(0, Math.min(80, 90 - t.camDown)), f3 = $("#face3d");
+    f3.style.setProperty("--base", `rotateX(${tiltX}deg) rotateZ(${-S.ori.gamma}deg)`);
+    f3.style.transform = `rotateX(${tiltX}deg) rotateZ(${-S.ori.gamma}deg)`;
+    f3.style.setProperty("--red", good ? 0.7 : 0);
+    box.classList.toggle("good3d", good);
     tx.textContent = `${t.camDown}°` + (good ? " ✓" : t.camDown > OBL_MAX ? " ↑ flacher" : " ↓ steiler");
   }
   ring.classList.toggle("good", good); tx.className = good ? "good" : "";
@@ -253,6 +302,7 @@ async function saveShot({ blob, src, W, H, tilt, source }) {
             source, quality: q, tilt, app_version: APP_VERSION, retake: !!(old && !old.skipped) }
   });
   E.slots[st.k] = { photoId, url: URL.createObjectURL(thumb) };
+  newFace();
   const h = hints(q);
   nextStep(h.length ? "⚠︎ " + h.join(", ") + " – Bild antippen zum Wiederholen" : null);
   await loadQueue(); pump();
@@ -272,6 +322,7 @@ $("#shutter").addEventListener("click", async () => {
   if (S.busy) return;
   if (!S.oriAsked) { await enableOrientation(); if (needsOriPermission()) { toast("Winkelanzeige an – jetzt auslösen"); return; } }
   if (S.sysMode) { const f = $("#fileCam"); f.value = ""; f.click(); return; }
+  shoot();
   S.busy = true; $("#shutter").disabled = true;
   try { await captureLive(); } catch (e) { toast("Fehler: " + e.message, 4000); }
   finally { S.busy = false; $("#shutter").disabled = false; }
@@ -325,9 +376,59 @@ document.addEventListener("visibilitychange", () => {
   if (!S.sysMode && S.track && S.track.readyState === "ended") { stopStream(); bootCamera(); }   // Kamera nach App-Wechsel neu starten
 });
 
+/* ---------- Gesichter auswählen (👥) ---------- */
+const P = { img: null, list: [] };
+function cropFace(src, cx, cy, side) {
+  const c = document.createElement("canvas"); c.width = c.height = 240;
+  c.getContext("2d").drawImage(src, cx - side / 2, cy - side / 2, side, side, 0, 0, 240, 240);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+function saveFaces(list) {
+  try { localStorage.setItem("hs_faces", JSON.stringify(list)); } catch { toast("Zu viele Gesichter – Speicher voll."); return; }
+  initFaces();
+}
+function renderPicker() { $("#pkCount").textContent = `${P.list.length} Gesicht(er)`; }
+$("#faceBtn").addEventListener("click", () => { const f = $("#faceFile"); f.value = ""; f.click(); });
+$("#faceFile").addEventListener("change", async e => {
+  const files = [...(e.target.files || [])]; if (!files.length) return;
+  const load = f => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("Bild nicht lesbar")); im.src = URL.createObjectURL(f); });
+  try {
+    if (files.length > 1) {   // mehrere Einzelbilder: jedes Bild = ein Gesicht (quadratisch aus der Mitte)
+      const list = [];
+      for (const f of files.slice(0, 30)) { const im = await load(f), s = Math.min(im.naturalWidth, im.naturalHeight); list.push(cropFace(im, im.naturalWidth / 2, im.naturalHeight / 2, s)); }
+      saveFaces(list); toast(`${list.length} Gesichter übernommen 🏐`); return;
+    }
+    P.img = await load(files[0]); P.list = [];
+    $("#pkImg").src = P.img.src; $("#pkMarks").innerHTML = ""; renderPicker();
+    $("#picker").classList.add("on");
+  } catch (err) { toast("Fehler: " + err.message); }
+});
+$("#pkImg").addEventListener("click", ev => {
+  const im = $("#pkImg"), r = im.getBoundingClientRect(), k = P.img.naturalWidth / r.width;
+  const side = P.img.naturalWidth * (+$("#pkSize").value / 100);
+  P.list.push(cropFace(P.img, (ev.clientX - r.left) * k, (ev.clientY - r.top) * k, side));
+  const m = document.createElement("div"); m.className = "pkm";
+  const d = side / k; Object.assign(m.style, { left: ev.clientX - r.left - d / 2 + "px", top: ev.clientY - r.top - d / 2 + "px", width: d + "px", height: d + "px" });
+  $("#pkMarks").appendChild(m); renderPicker();
+});
+$("#pkUndo").addEventListener("click", () => { P.list.pop(); const ms = $("#pkMarks"); if (ms.lastChild) ms.lastChild.remove(); renderPicker(); });
+$("#pkDone").addEventListener("click", () => { $("#picker").classList.remove("on"); if (P.list.length) { saveFaces(P.list); toast(`${P.list.length} Gesichter übernommen 🏐`); } });
+$("#pkClear").addEventListener("click", () => { $("#picker").classList.remove("on"); localStorage.removeItem("hs_faces"); initFaces(); toast("Gesichter gelöscht – normale Wasserwaage"); });
+
 /* ---------- Start ---------- */
+initFaces();
 S.oriNeedsTap = needsOriPermission();
 if (!S.oriNeedsTap) enableOrientation();
+/* Testmodus am Laptop: ?sim → Maus = Handyneigung (Mitte = waagerecht), ?sim=b,g → feste Werte */
+const SIM = new URLSearchParams(location.search).get("sim");
+if (SIM !== null) {
+  S.oriNeedsTap = false; S.oriAsked = true;
+  const [b0, g0] = SIM.split(",").map(Number);
+  if (SIM && !isNaN(b0)) S.ori = { beta: b0, gamma: g0 || 0 };
+  window.addEventListener("mousemove", e => { if (e.target.closest && e.target.closest("#bottom")) return;   // über Auslöser-Leiste: Winkel einfrieren
+    S.ori = { beta: (e.clientY / innerHeight - .5) * 160, gamma: (e.clientX / innerWidth - .5) * 40 }; drawLevel(); });
+  const st = new URLSearchParams(location.search).get("step"); if (st) S.cur.step = +st;
+}
 render();
 bootCamera();
 loadQueue().then(pump);
