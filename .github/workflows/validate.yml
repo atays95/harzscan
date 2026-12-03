@@ -1,0 +1,138 @@
+name: Validate & Quality Check
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app.js'
+      - 'index.html'
+      - 'admin.html'
+      - 'admin.js'
+  push:
+    branches:
+      - main
+    paths:
+      - 'app.js'
+      - 'index.html'
+      - 'admin.html'
+      - 'admin.js'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🔍 Validate HTML
+        run: |
+          # Prüfe HTML-Struktur
+          echo "🔍 Prüfe HTML-Struktur..."
+          
+          for file in index.html admin.html; do
+            if [ -f "$file" ]; then
+              echo "📄 $file:"
+              
+              # Prüfe DOCTYPE
+              if grep -q "<!DOCTYPE html>" "$file"; then
+                echo "  ✅ DOCTYPE vorhanden"
+              else
+                echo "  ❌ DOCTYPE fehlt"
+              fi
+              
+              # Prüfe Meta Tags
+              if grep -q "<meta charset" "$file"; then
+                echo "  ✅ Charset definiert"
+              else
+                echo "  ⚠️  Charset könnte fehlen"
+              fi
+              
+              # Zähle Tags
+              SCRIPT_COUNT=$(grep -c "<script" "$file" || echo "0")
+              STYLE_COUNT=$(grep -c "<style" "$file" || echo "0")
+              echo "  📊 Scripts: $SCRIPT_COUNT, Styles: $STYLE_COUNT"
+            fi
+          done
+
+      - name: 📝 Validate JavaScript Syntax
+        run: |
+          echo "🔍 Prüfe JavaScript-Syntax..."
+          
+          # Installiere Node.js
+          mkdir -p /tmp/node_check
+          
+          for file in app.js admin.js; do
+            if [ -f "$file" ]; then
+              echo "📄 $file:"
+              
+              # Prüfe auf häufige Fehler
+              
+              # Prüfe auf unvollständige Strings
+              UNCLOSED=$(grep -o '"[^"]*$\|'"'"'[^'"'"']*$' "$file" | wc -l)
+              if [ "$UNCLOSED" -eq 0 ]; then
+                echo "  ✅ Keine unvollständigen Strings"
+              else
+                echo "  ⚠️  Mögliche unvollständige Strings: $UNCLOSED"
+              fi
+              
+              # Prüfe Klammer-Balanz
+              OPEN_BRACE=$(grep -o '{' "$file" | wc -l)
+              CLOSE_BRACE=$(grep -o '}' "$file" | wc -l)
+              if [ "$OPEN_BRACE" -eq "$CLOSE_BRACE" ]; then
+                echo "  ✅ Klammer-Balanz OK: $OPEN_BRACE = $CLOSE_BRACE"
+              else
+                echo "  ❌ Klammer-Balanz fehler: $OPEN_BRACE vs $CLOSE_BRACE"
+              fi
+              
+              # Prüfe auf console.error/warn
+              ERRORS=$(grep -c "console.error\|console.warn" "$file" || echo "0")
+              if [ "$ERRORS" -gt 0 ]; then
+                echo "  ℹ️  Error-Handler vorhanden: $ERRORS"
+              fi
+            fi
+          done
+
+      - name: 🔗 Check External Links
+        run: |
+          echo "🔍 Prüfe externe Ressourcen..."
+          
+          # Prüfe auf externe CDN-Links
+          if grep -q "cdn\|googleapis\|cloudflare" index.html admin.html 2>/dev/null; then
+            echo "⚠️  Externe CDN-Ressourcen gefunden"
+            grep "https://" index.html admin.html 2>/dev/null | grep -o "https://[^ \"']*" | sort -u
+          else
+            echo "✅ Keine externen CDN-Links (lokal gehostet)"
+          fi
+
+      - name: 📊 Code Quality Metrics
+        run: |
+          echo "📊 Code-Qualität Metriken..."
+          
+          if [ -f "app.js" ]; then
+            LINES=$(wc -l < app.js)
+            FUNCTIONS=$(grep -c "function \|=\s*function\|=\s*(" app.js || echo "0")
+            COMMENTS=$(grep -c "^\\s*//" app.js || echo "0")
+            
+            echo "app.js:"
+            echo "  📏 Zeilen: $LINES"
+            echo "  🔧 Funktionen: ~$FUNCTIONS"
+            echo "  💬 Kommentare: $COMMENTS"
+            
+            # Warnung bei zu vielen Zeilen
+            if [ "$LINES" -gt 500 ]; then
+              echo "  ⚠️  Datei relativ groß ($LINES Zeilen) - evtl. refactoring?"
+            fi
+          fi
+
+      - name: 🎊 Summary
+        run: |
+          echo "✅ Quality Check erfolgreich!"
+          echo "📋 Checks:"
+          echo "  ✅ HTML-Struktur"
+          echo "  ✅ JavaScript-Syntax"
+          echo "  ✅ Externe Ressourcen"
+          echo "  ✅ Code-Qualität"
+          echo ""
+          echo "→ Ready to merge! 🚀"

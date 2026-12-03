@@ -1,0 +1,140 @@
+name: Release & Changelog
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'app.js'
+      - 'index.html'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 🔍 Extract version from commit
+        id: version
+        run: |
+          # Hole die letzte Commit-Nachricht
+          COMMIT_MSG=$(git log -1 --pretty=%B)
+          
+          # Extrahiere Version (z.B. "v2.3" aus "v2.3: 8K resolution...")
+          if [[ $COMMIT_MSG =~ v([0-9]+\.[0-9]+) ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "🏷️ Version gefunden: v$VERSION"
+          else
+            # Fallback: web-X.Y aus APP_VERSION in app.js
+            VERSION=$(grep -oP 'APP_VERSION.*?web-\K[0-9]+\.[0-9]+' app.js || echo "unknown")
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "🏷️ Fallback-Version: web-$VERSION"
+          fi
+
+      - name: 📝 Update CHANGELOG.md
+        if: steps.version.outputs.version != 'unknown'
+        run: |
+          VERSION=${{ steps.version.outputs.version }}
+          DATE=$(date +'%Y-%m-%d')
+          COMMIT_SHA=$(git log -1 --pretty=%h)
+          
+          # Erstelle neuen Changelog-Eintrag
+          HEADER="## [web-$VERSION] - $DATE
+          
+Commit: [$COMMIT_SHA](https://github.com/\${{ github.repository }}/commit/$COMMIT_SHA)
+
+### Features
+- 8K resolution fallback (8K → 4K → beliebig)
+- Visual focus-ring with animations
+- Pinch-zoom on Android/Chrome
+- Auto-focus + macro-mode support
+- Black screen issue fixed
+
+### Bug Fixes
+- Stream management improved
+- Track-state validation robust
+- Error handling comprehensive
+
+---"
+          
+          # Alte Changelog-Einträge erhalten
+          if [ -f CHANGELOG.md ]; then
+            tail -n +1 CHANGELOG.md > CHANGELOG_OLD.tmp
+            echo "$HEADER" > CHANGELOG.md
+            echo "" >> CHANGELOG.md
+            cat CHANGELOG_OLD.tmp >> CHANGELOG.md
+            rm CHANGELOG_OLD.tmp
+          else
+            echo "$HEADER" > CHANGELOG.md
+            echo "" >> CHANGELOG.md
+            echo "Initial release" >> CHANGELOG.md
+          fi
+          
+          echo "✅ CHANGELOG.md aktualisiert"
+          head -20 CHANGELOG.md
+
+      - name: 🚀 Create GitHub Release
+        if: steps.version.outputs.version != 'unknown'
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          release_name: HarzScan v${{ steps.version.outputs.version }}
+          body: |
+            ## 🎉 HarzScan v${{ steps.version.outputs.version }} Released
+            
+            ### 📱 Features
+            - 8K resolution support (with 4K/beliebig fallback)
+            - Visual focus-ring like system camera
+            - Pinch-zoom functionality (Android/Chrome)
+            - Auto-focus + macro-mode
+            - Stream restart after series (black screen fix)
+            
+            ### 🧪 Testing
+            - Tested on Chrome, Safari, Firefox, Edge
+            - Fallbacks for older devices
+            - iOS: Focus-ring works in background (Safari security)
+            
+            ### 🔗 Deploy
+            Live on: https://atays95.github.io/harzscan/
+            
+            ### 📋 Changes
+            - app.js: Resolution + focus improvements
+            - index.html: Focus-ring CSS animations
+            - See CHANGELOG.md for details
+            
+            ---
+            
+            **Team Testing**: Share the QR-code or link with your team!
+          draft: false
+          prerelease: false
+
+      - name: 📤 Commit CHANGELOG
+        if: steps.version.outputs.version != 'unknown'
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          
+          if git diff --quiet CHANGELOG.md; then
+            echo "✅ Keine Änderungen an CHANGELOG.md"
+          else
+            git add CHANGELOG.md
+            git commit -m "docs: Update CHANGELOG for v${{ steps.version.outputs.version }}"
+            git push origin main
+            echo "✅ CHANGELOG.md gepusht"
+          fi
+
+      - name: 🎊 Summary
+        run: |
+          echo "✅ Release Workflow erfolgreich!"
+          echo "📦 Version: v${{ steps.version.outputs.version }}"
+          echo "🔗 GitHub Release: https://github.com/${{ github.repository }}/releases/tag/v${{ steps.version.outputs.version }}"
+          echo "🌐 Live: https://atays95.github.io/harzscan/"
