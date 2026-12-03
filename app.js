@@ -9,7 +9,7 @@
 (() => {
 "use strict";
 
-const APP_VERSION = "web-2.1";   // 2.0: nur Kamera, keine Eingaben; 2.1: Upload-Fix iPhone ("No content provided"), Rückkamera erzwingen, defekte Einträge blockieren nicht mehr
+const APP_VERSION = "web-2.3";   // 2.3: Höhere Auflösung (8K), visueller Fokus-Ring, Zoom, Auto-Fokus Optionen
 
 /* ---------- Die drei Fotos: Texte hier anpassen ----------
    k      = Wert in der Datenbank (nur "nah", "uebersicht", "schraeg" erlaubt)
@@ -52,7 +52,8 @@ const S = {
   device: store.get("device", null), uploadedCount: store.get("uploaded", 0),
   cur: null, stream: null, track: null, sysMode: false, busy: false,
   ori: null, oriAsked: false, oriNeedsTap: false,
-  queue: [], uploading: false, lastError: null
+  queue: [], uploading: false, lastError: null,
+  zoomCaps: null, currentZoom: 1, focusX: null, focusY: null
 };
 if (!S.device) { S.device = uuid(); store.set("device", S.device); }
 const newEntry = () => ({ entryId: uuid(), step: 0, slots: {} });
@@ -125,39 +126,128 @@ function tiltInfo() {
 }
 function drawLevel() {
   const st = STEPS[S.cur.step], box = $("#angle"), ring = $("#ring"), b = $("#bubble"), tx = $("#angtxt");
+  const frame = $("#frame");
   box.classList.toggle("oblique", st.target === "oblique");
+  frame.classList.remove("good");
   $("#oriBtn").classList.toggle("hidden", !S.oriNeedsTap);
   const t = tiltInfo();
-  if (!t) { tx.textContent = S.oriNeedsTap ? "Winkel aus" : "–"; tx.className = "off"; ring.classList.remove("good"); b.style.transform = ""; return; }
+  if (!t) { tx.textContent = S.oriNeedsTap ? "Sensor aus" : "–"; tx.className = "off"; ring.classList.remove("good"); b.style.transform = ""; return; }
   let good;
   if (st.target === "flat") {
-    const cl = v => Math.max(-1, Math.min(1, v / 15)) * 44;
+    const cl = v => Math.max(-1, Math.min(1, v / 15)) * 28;
     b.style.transform = `translate(${cl(S.ori.gamma)}px, ${cl(S.ori.beta)}px)`;
     good = t.offFlat <= FLAT_OK;
-    tx.textContent = good ? "waagerecht ✓" : `${t.offFlat}° schief`;
+    tx.textContent = good ? "✓" : `${t.offFlat}°`;
   } else {
     good = t.camDown >= OBL_MIN && t.camDown <= OBL_MAX;
-    tx.textContent = `${t.camDown}°` + (good ? " ✓" : t.camDown > OBL_MAX ? " ↑ flacher" : " ↓ steiler");
+    tx.textContent = `${t.camDown}°` + (good ? " ✓" : t.camDown > OBL_MAX ? " ↑" : " ↓");
   }
-  ring.classList.toggle("good", good); tx.className = good ? "good" : "";
+  ring.classList.toggle("good", good);
+  frame.classList.toggle("good", good);
+  tx.className = good ? "good" : "";
 }
 $("#oriBtn").addEventListener("click", enableOrientation);
 
 /* ---------- Kamera ---------- */
 async function startStream() {
-  if (S.stream) return true;
+  if (S.stream && S.track && S.track.readyState === "live") return true;
+  stopStream();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
   try {
-    try { S.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { exact: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 } } }); }
-    catch { S.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment" } }); }
-    const v = $("#video"); v.srcObject = S.stream; await v.play().catch(() => {});
+    // Versuche höchste Auflösung zuerst (8K, dann 4K, dann beliebig)
+    let gotStream = false;
+    try {
+      S.stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { exact: "environment" },
+          width: { ideal: 7680 },      // 8K
+          height: { ideal: 4320 },
+          resizeMode: "none"           // Keine Komprimierung
+        }
+      });
+      gotStream = true;
+    } catch {
+      try {
+        S.stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { exact: "environment" },
+            width: { ideal: 4032 },    // 4K
+            height: { ideal: 3024 },
+            resizeMode: "none"
+          }
+        });
+        gotStream = true;
+      } catch {
+        // Fallback: beliebige Auflösung
+        S.stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: "environment" }
+        });
+        gotStream = true;
+      }
+    }
+
+    if (!gotStream) throw new Error("getUserMedia fehlgeschlagen");
+
+    const v = $("#video");
+    v.srcObject = S.stream;
+    // Warte kurz, bis das Video-Element bereit ist, bevor play() aufgerufen wird
+    await new Promise(r => setTimeout(r, 50));
+    try { await v.play(); } catch (e) { console.warn("Play error:", e); }
+
     S.track = S.stream.getVideoTracks()[0] || null;
+    if (!S.track) throw new Error("Keine Video-Tracks verfügbar");
+
     const caps = S.track && S.track.getCapabilities ? S.track.getCapabilities() : {};
-    if (caps.focusMode && caps.focusMode.includes("continuous")) S.track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+    const adv = {};
+
+    // Auto-Fokus: continuous wenn möglich, sonst single-shot
+    if (caps.focusMode && caps.focusMode.includes("continuous")) {
+      adv.focusMode = "continuous";
+    } else if (caps.focusMode && caps.focusMode.includes("single-shot")) {
+      adv.focusMode = "single-shot";
+    }
+
+    // Macro-Mode für Nahaufnahmen (wenn vorhanden)
+    if (caps.focusDistance) {
+      adv.focusDistance = 0;  // minimal = Nahaufnahmen
+    }
+
+  // Zoom-Fähigkeit vorbereiten
+    if (caps.zoom) {
+      adv.zoom = 1;  // Start bei 1x
+      S.zoomCaps = { min: caps.zoom.min, max: caps.zoom.max, step: caps.zoom.step };
+      S.currentZoom = 1;
+    }
+
+    if (Object.keys(adv).length > 0) {
+      S.track.applyConstraints({ advanced: [adv] }).catch(e => console.warn("Constraint error (safe):", e));
+    }
+
+    // Überwache Track-Zustand
+    S.track.onended = () => {
+      console.warn("Track ended unexpectedly");
+      stopStream();
+      bootCamera();
+    };
+
     return true;
-  } catch (e) { console.warn(e); return false; }
+  } catch (e) { console.warn("startStream error:", e); stopStream(); return false; }
 }
-function stopStream() { if (S.stream) S.stream.getTracks().forEach(t => t.stop()); S.stream = null; S.track = null; $("#video").srcObject = null; }
+function stopStream() {
+  if (S.stream) {
+    try {
+      S.stream.getTracks().forEach(t => {
+        try { t.stop(); } catch (e) { console.warn("Track stop error:", e); }
+      });
+    } catch (e) { console.warn("Stream stop error:", e); }
+  }
+  S.stream = null; S.track = null;
+  const v = $("#video");
+  try { v.pause(); v.srcObject = null; } catch (e) { console.warn("Video cleanup error:", e); }
+}
 async function bootCamera() {
   const ok = await startStream();
   const bl = $("#blocked");
@@ -168,18 +258,88 @@ async function bootCamera() {
 }
 $("#camBtn").addEventListener("click", async () => { enableOrientation(); await bootCamera(); });
 
-/* Fokus per Tippen (nur Android/Chrome; Safari erlaubt das nicht) */
+/* Pinch-Zoom (wenn Zoom unterstützt wird) */
+let touchDist = 0;
+$("#video").addEventListener("touchstart", e => {
+  if (e.touches.length === 2) {
+    const p1 = e.touches[0], p2 = e.touches[1];
+    touchDist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+  }
+});
+$("#video").addEventListener("touchmove", e => {
+  if (!S.track || S.track.readyState !== "live" || !S.zoomCaps || e.touches.length !== 2) return;
+  const p1 = e.touches[0], p2 = e.touches[1];
+  const newDist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+  const ratio = newDist / (touchDist || 1);
+  touchDist = newDist;
+
+  // Zoom-Delta berechnen (1.05 = 5% pro Geste)
+  let newZoom = S.currentZoom * ratio;
+  newZoom = Math.max(S.zoomCaps.min, Math.min(S.zoomCaps.max, newZoom));
+
+  if (Math.abs(newZoom - S.currentZoom) > 0.05) {
+    S.currentZoom = newZoom;
+    S.track.applyConstraints({ advanced: [{ zoom: newZoom }] }).catch(e => console.warn("Zoom error:", e));
+  }
+}, { passive: true });
+function showFocusRing(x, y) {
+  const ring = document.createElement("div");
+  ring.className = "fokus-ring";
+  ring.style.left = x + "px";
+  ring.style.top = y + "px";
+  ring.style.animation = "fokusIn .2s ease-out forwards";
+  $("#app").appendChild(ring);
+  setTimeout(() => {
+    ring.style.animation = "fokusOut .5s ease-out .6s forwards";
+    setTimeout(() => ring.remove(), 1200);
+  }, 600);
+}
+
 $("#video").addEventListener("click", async ev => {
   enableOrientation();
-  if (!S.track) return;
+  if (!S.track || S.track.readyState !== "live") {
+    console.warn("Track not available for focus");
+    return;
+  }
+
+  const v = ev.currentTarget, r = v.getBoundingClientRect(), W = v.videoWidth, H = v.videoHeight;
+  if (!W || !H) return;
+
+  // Berechne normalisierte Koordinaten (0–1)
+  const s = Math.max(r.width / W, r.height / H), dx = (r.width - W * s) / 2, dy = (r.height - H * s) / 2;
+  const x = Math.min(1, Math.max(0, (ev.clientX - r.left - dx) / (W * s)));
+  const y = Math.min(1, Math.max(0, (ev.clientY - r.top - dy) / (H * s)));
+
+  // Speichere Fokus-Punkt
+  S.focusX = x;
+  S.focusY = y;
+
+  // Zeige visuellen Fokus-Ring an Tippen-Position
+  showFocusRing(ev.clientX - r.left, ev.clientY - r.top);
+
   const caps = S.track.getCapabilities ? S.track.getCapabilities() : {};
   const sup = navigator.mediaDevices.getSupportedConstraints ? navigator.mediaDevices.getSupportedConstraints() : {};
-  if (!sup.pointsOfInterest && !(caps.focusMode && caps.focusMode.includes("single-shot"))) return;
-  const v = ev.currentTarget, r = v.getBoundingClientRect(), W = v.videoWidth, H = v.videoHeight;
-  const s = Math.max(r.width / W, r.height / H), dx = (r.width - W * s) / 2, dy = (r.height - H * s) / 2;
-  const x = Math.min(1, Math.max(0, (ev.clientX - r.left - dx) / (W * s))), y = Math.min(1, Math.max(0, (ev.clientY - r.top - dy) / (H * s)));
-  const adv = { pointsOfInterest: [{ x, y }] }; if (caps.focusMode && caps.focusMode.includes("single-shot")) adv.focusMode = "single-shot";
-  S.track.applyConstraints({ advanced: [adv] }).catch(() => {});
+
+  const adv = {};
+
+  // Auto-Fokus auf Tippen-Position
+  if (sup.pointsOfInterest && caps.pointsOfInterest) {
+    adv.pointsOfInterest = [{ x, y }];
+  }
+
+  // Trigger single-shot Fokus wenn verfügbar
+  if (caps.focusMode && caps.focusMode.includes("single-shot")) {
+    adv.focusMode = "single-shot";
+  } else if (caps.focusMode && caps.focusMode.includes("continuous")) {
+    // Für continuous: Fokus nach einem Moment durchrechnen lassen
+    if (sup.pointsOfInterest) {
+      adv.pointsOfInterest = [{ x, y }];
+    }
+  }
+
+  if (Object.keys(adv).length > 0) {
+    S.track.applyConstraints({ advanced: [adv] }).catch(e => console.warn("Focus constraint error:", e));
+  }
 });
 
 /* ---------- Anzeige ---------- */
@@ -261,6 +421,11 @@ async function saveShot({ blob, src, W, H, tilt, source }) {
 function nextStep(msg) {
   const E = S.cur, next = STEPS.findIndex(s => !E.slots[s.k]);
   if (next === -1) {
+    // Fleck fertig: Kamera neu starten bevor nächster Fleck beginnt
+    if (!S.sysMode && S.stream) {
+      stopStream();
+      setTimeout(() => startStream().catch(e => console.warn("Stream restart failed:", e)), 300);
+    }
     S.cur = newEntry(); render();
     toast(msg ? msg : "Fleck fertig ✓ – nächster Fleck", msg ? 3500 : 2000);
     return;
@@ -337,9 +502,17 @@ async function pump() {
 }
 window.addEventListener("online", () => { S.lastError = null; pump(); });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return;
+  if (document.hidden) {
+    if (!S.sysMode) stopStream();
+    return;
+  }
   pump();
-  if (!S.sysMode && S.track && S.track.readyState === "ended") { stopStream(); bootCamera(); }   // Kamera nach App-Wechsel neu starten
+  // Nach App-Rückkehr: Stream neu starten wenn nötig
+  if (!S.sysMode && (!S.stream || !S.track || S.track.readyState !== "live")) {
+    console.log("Stream down on return, restarting...");
+    stopStream();
+    setTimeout(() => bootCamera(), 300);
+  }
 });
 
 /* ---------- Start ---------- */
